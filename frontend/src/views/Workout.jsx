@@ -16,6 +16,7 @@ import { Button, Check, NumberField, Stepper, TextArea } from '../components/ui.
 import { nextPrescription, applyPrescription } from '../lib/progression.js'
 import { glyphOf } from '../lib/glyphs.js'
 import { listedRoutines } from '../lib/programs.js'
+import { useHoldDrag, moveItem } from '../lib/useHoldDrag.js'
 
 /* ---------- compact inline popover (issue: rest/setup controls must be visible and editable
    without leaving the screen or interrupting the set — no modal, no navigation). Anchored to a
@@ -115,12 +116,18 @@ function Elapsed({ start }) {
 }
 
 /* ---------- one exercise block (reps: weight×reps · time: a held duration · cardio: duration+speed) ---------- */
-function ExerciseBlock({ entryIdx, compact, onToggle, onField, onAddSet, onRemoveSet, onStartTimed, onTargetField }) {
+function ExerciseBlock({ entryIdx, compact, onToggle, onField, onAddSet, onRemoveSet, onMoveSet, onStartTimed, onTargetField }) {
   const S = useStore(s => s.S)
   const working = useUI(s => s.work)
   // Which compact popover is open, if any: 'rest' | 'notes' | 'set:<i>' | null. Local, not
   // persisted — it's just which control is expanded right now.
   const [popover, setPopover] = useState(null)
+  // Hold a set to open its menu (type and rest); hold and drag to move it among the others,
+  // e.g. a drop set straight after the set it drops from.
+  const hold = useHoldDrag({
+    onHold: i => setPopover('set:' + i),
+    onMove: (from, to) => { setPopover(null); onMoveSet(from, to) },
+  })
   const entry = S.active.entries[entryIdx]
   const ex = exOr(entry.id)
   const mode = modeOf({ ...(entry.target || {}), id: entry.id })
@@ -203,7 +210,7 @@ function ExerciseBlock({ entryIdx, compact, onToggle, onField, onAddSet, onRemov
           <div className="small dim" style={{ marginTop: 8 }}>
             {entry.target?.restSec > 0
               ? t('{0}s for this exercise. Set to 0 to follow the app default.', entry.target.restSec)
-              : t('Following the app default ({0}s). A set can still be timed on its own — tap its number.', S.restSec)}
+              : t('Following the app default ({0}s). A set can still be timed on its own — hold it.', S.restSec)}
           </div>
         </InlinePopover>}
       </span>}
@@ -226,12 +233,11 @@ function ExerciseBlock({ entryIdx, compact, onToggle, onField, onAddSet, onRemov
     <div className="card" style={{ marginTop: 10, marginBottom: 0 }}>
       {/* the header carries the same eff3 sizing as the rows, or the labels drift off their columns */}
       <div className={'sethead' + (col3 ? ' eff3' : '')}><span className="n-sp" /><span className="w-sp">{col1.hd}</span>{col2 && <span className="r-sp">{col2.hd}</span>}{col3 && <span className="eff-sp">{col3.hd}</span>}{timed && <span className="ck-sp" />}<span className="ck-sp" /></div>
-      {entry.sets.map((s, i) => <div key={i} className={'setrow' + (s.done ? ' done' : '') + (col3 ? ' eff3' : '')}>
-        {/* Tap the set number to override rest for just this set — the value the completed-set
-            timer actually uses (see restSecFor): this set's own value first, then the
-            exercise's, then the app default. A filled dot marks a set that has one. */}
-        <button className={'n' + (s.restSec > 0 ? ' has-rest' : '') + (s.k ? ' k-' + s.k : '')} aria-label={t('Set type and rest')}
-          onClick={() => setPopover(p => p === 'set:' + i ? null : 'set:' + i)}>{setBadge(entry.sets, i)}</button>
+      {entry.sets.map((s, i) => <div key={i} {...hold.bind(i)} style={hold.style(i)} className={'setrow hold' + (s.done ? ' done' : '') + (col3 ? ' eff3' : '')}>
+        {/* Hold the set for its menu: the type and a rest for just this set — the value the
+            completed-set timer actually uses (see restSecFor): this set's own value first, then
+            the exercise's, then the app default. A filled dot marks a set that has one. */}
+        <span className={'n' + (s.restSec > 0 ? ' has-rest' : '') + (s.k ? ' k-' + s.k : '')} aria-label={t('Set type and rest')}>{setBadge(entry.sets, i)}</span>
         {popover === 'set:' + i && <InlinePopover onClose={() => setPopover(null)}>
           {/* Set type: a plain numbered set, or a lettered one (warm-up, drop set, left/right).
               Warm-ups and drop sets don't count towards progression or the trend charts. */}
@@ -264,6 +270,7 @@ function ExerciseBlock({ entryIdx, compact, onToggle, onField, onAddSet, onRemov
         <Button size="sm" icon="minus" disabled={entry.sets.length <= 1} onClick={onRemoveSet}>{t('Remove set')}</Button>
         <Button size="sm" icon="plus" onClick={onAddSet}>{t('Add set')}</Button>
       </div>
+      {mode === 'reps' && <div className="small dim" style={{ marginTop: 8 }}>{t('Hold a set to change its type or rest; hold and drag to move it.')}</div>}
     </div>
   </>
 }
@@ -310,6 +317,7 @@ function ActiveWorkout() {
     }
   })
   const removeSet = idx => mutEntry(idx, e => { if (e.sets.length > 1) e.sets.pop() })
+  const moveSet = (idx, from, to) => mutEntry(idx, e => { moveItem(e.sets, from, to) })
 
   // A timed set is held, not typed. The work timer records what was actually held — an early
   // finish logs 0:38 of a 0:45 target rather than crediting the full prescription — and then
@@ -395,11 +403,11 @@ function ActiveWorkout() {
           {unit.map((idx, k) => <div key={idx} className="ss-ex">
             {k > 0 && <div className="ss-amp">+</div>}
             <ExerciseBlock entryIdx={idx} compact
-              onToggle={i => toggle(idx, i)} onField={(i, f, v) => setField(idx, i, f, v)} onAddSet={() => addSet(idx)} onRemoveSet={() => removeSet(idx)} onStartTimed={i => startTimed(idx, i)} onTargetField={(f, v) => setTarget(idx, f, v)} />
+              onToggle={i => toggle(idx, i)} onField={(i, f, v) => setField(idx, i, f, v)} onAddSet={() => addSet(idx)} onRemoveSet={() => removeSet(idx)} onMoveSet={(a, b) => moveSet(idx, a, b)} onStartTimed={i => startTimed(idx, i)} onTargetField={(f, v) => setTarget(idx, f, v)} />
           </div>)}
         </div>
       ) : (
-        <ExerciseBlock entryIdx={cur} onToggle={i => toggle(cur, i)} onField={(i, f, v) => setField(cur, i, f, v)} onAddSet={() => addSet(cur)} onRemoveSet={() => removeSet(cur)} onStartTimed={i => startTimed(cur, i)} onTargetField={(f, v) => setTarget(cur, f, v)} />
+        <ExerciseBlock entryIdx={cur} onToggle={i => toggle(cur, i)} onField={(i, f, v) => setField(cur, i, f, v)} onAddSet={() => addSet(cur)} onRemoveSet={() => removeSet(cur)} onMoveSet={(a, b) => moveSet(cur, a, b)} onStartTimed={i => startTimed(cur, i)} onTargetField={(f, v) => setTarget(cur, f, v)} />
       )}
     </> : <div className="empty"><div className="ico"><Icon name="shuffle" /></div>{t('Freestyle workout — add your first exercise.')}</div>}
 

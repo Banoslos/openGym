@@ -23,6 +23,7 @@ import { buildPlanBundle, parsePlan, mergePlan, printPlan } from './lib/plan-sha
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP } from './lib/onerm.js'
 import { nextPrescription, applyPrescription, policyFor, defaultIncrement, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS } from './lib/progression.js'
 import { MOBILE, shareExport } from './lib/mobile.js'
+import { useHoldDrag, moveItem } from './lib/useHoldDrag.js'
 
 const S = () => useStore.getState().S
 const update = (...a) => useStore.getState().update(...a)
@@ -505,10 +506,12 @@ function SetLayout({ c, setC }) {
     set(layout.map((x, j) => (j === i ? (!x ? 'l' : x === 'l' ? 'r' : '') : x)))
   }
   const badges = layoutBadges(layout)
+  // Hold and drag a set to put it anywhere — a drop set right after the set it drops from.
+  const hold = useHoldDrag({ onMove: (a, b) => set(moveItem([...layout], a, b)) })
   return <>
     <h4 className="sec">{t('Set types')}</h4>
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-      {layout.map((k, i) => <button key={i} className={'ktype' + (k ? ' k-' + k : '')} style={{ padding: 4 }}
+      {layout.map((k, i) => <button key={i} {...hold.bind(i)} className={'ktype hold' + (k ? ' k-' + k : '')} style={{ padding: 4, ...hold.style(i) }}
         aria-label={k ? t(KIND_NAME[k]) : t('Normal')} onClick={() => tap(i)}><b>{badges[i]}</b></button>)}
     </div>
     <div className="row" style={{ gap: 6, marginBottom: 8 }}>
@@ -516,7 +519,7 @@ function SetLayout({ c, setC }) {
       <Button variant="tinted" size="sm" icon="plus" onClick={() => set([...layout, 'd'])}>{t('Drop set')}</Button>
     </div>
     <div className="small dim" style={{ marginBottom: 18 }}>
-      {t('Tap a set to switch it between both sides, left and right; tap a warm-up or drop set to remove it.')}
+      {t('Tap a set to switch it between both sides, left and right; tap a warm-up or drop set to remove it. Hold and drag to move it.')}
     </div>
   </>
 }

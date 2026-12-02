@@ -593,7 +593,7 @@ export default {
   'Failure': 'Cedimento',
   'First time logged — the next session will show a trend.': 'Prima volta registrato — dalla prossima sessione vedrai l\'andamento.',
   'First time with this routine — the next session will show a trend.': 'Prima volta con questa scheda — dalla prossima sessione vedrai l\'andamento.',
-  'Following the app default ({0}s). A set can still be timed on its own — tap its number.': 'Segue l\'impostazione dell\'app ({0}s). Puoi dare un recupero a una singola serie toccando il suo numero.',
+  'Following the app default ({0}s). A set can still be timed on its own — hold it.': 'Segue l\'impostazione dell\'app ({0}s). Puoi dare un recupero a una singola serie tenendola premuta.',
   'Following the exercise ({0}s).': 'Segue l\'esercizio ({0}s).',
   'Follows the app default ({0}s). Set a value to override it just here.': 'Segue l\'impostazione dell\'app ({0}s). Imposta un valore per cambiarlo solo qui.',
   'From other groups': 'Da altri gruppi',
@@ -715,5 +715,6 @@ export default {
   'All sets done': 'Tutte le serie fatte',
   'Hold': 'Tenuta',
   'Set types': 'Tipi di serie',
-  'Tap a set to switch it between both sides, left and right; tap a warm-up or drop set to remove it.': 'Tocca una serie per passare da normale a sinistra e destra; tocca un riscaldamento o uno stripping per toglierlo.',
+  'Tap a set to switch it between both sides, left and right; tap a warm-up or drop set to remove it. Hold and drag to move it.': 'Tocca una serie per passare da normale a sinistra e destra; tocca un riscaldamento o uno stripping per toglierlo. Tienila premuta e trascinala per spostarla.',
+  'Hold a set to change its type or rest; hold and drag to move it.': 'Tieni premuta una serie per cambiarne tipo o recupero; tienila premuta e trascinala per spostarla.',
 }

@@ -994,3 +994,5 @@ h4.sec{
 /* routine editor: drag handle — touch-action none so dragging never scrolls the page */
 .drag-h{flex:none;width:28px;height:40px;margin:-6px 0 -6px -6px;background:none;color:var(--label-3);font-size:18px;touch-action:none;cursor:grab}
 .drag-h:active{cursor:grabbing;color:var(--acc)}
+/* hold-to-drag items: no text selection or callout menu under a long press */
+.hold{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
