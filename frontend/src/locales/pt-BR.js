@@ -4471,6 +4471,7 @@ export const PT_BR_OVERRIDES = {
   "{0} line still needs a look.": "{0} linha ainda precisa de uma olhada.",
   "{0} lines still need a look.": "{0} linhas ainda precisam de uma olhada.",
   "Save workout": "Salvar treino",
+  "Every rep, but not every set at {0} {1}. {0} {1} in every set this time.": "Todas as repetições, mas nem todas as séries com {0} {1}. Desta vez, {0} {1} em todas as séries.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -98,6 +98,7 @@ import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
 import { usesBands, setBandsOf, toggleSetBand } from '../lib/bands.js'
 import { BandChips } from '../components/Bands.jsx'
 import { isoDir } from '../lib/bidi.js'
+import { useHoldDrag } from '../lib/useHoldDrag.js'
 
 // How long after a key starts a hold the same key is not yet its "Done" (#133). A USB button
 // that bounces, or a double press, sends two presses a moment apart: the first starts the hold,
@@ -213,7 +214,7 @@ function LadderNext ({ entry, next }) {
   </div>
 }
 
-function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
+function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onMoveSetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
   // The block reads the state as its exercise sees it (lib/ex-unit.js): in the exercise's own
   // weight unit when it has one (#657), so its rows, steppers, plates, owned weights, "last time"
   // and records all speak that unit. Every change goes through inEntryUnit or the parent's
@@ -731,6 +732,14 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       ].filter(Boolean) }],
     })
   }
+  // Hold a set and drag it to move it among the others (a set after its warm-ups, the heavy one
+  // first); held without moving it opens the set's menu, the same one its number opens. Timed
+  // per-side holds are L/R pairs of rows and move as one set, so they stay where they are.
+  const holdSets = useHoldDrag({
+    onHold: i => { const s = entry.sets[i]; if (s) openSetMenu(s, i) },
+    onMove: (from, to) => onMoveSetAt && onMoveSetAt(from, to),
+  })
+  const canHold = !!onMoveSetAt && !entry.sets.some(x => x && x.side)
   const openSetMenu = (s, i) => {
     const warm = isWarmupRow(s)
     const sideTag = sideTagOf(s)
@@ -1058,7 +1067,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
         const [spanStart, spanCount] = setSpanAt(entry.sets, i)
         const pairHead = spanCount === 2 && spanStart === i
         const pairTail = spanCount === 2 && spanStart !== i
-        return <div key={i}>
+        return <div key={i} {...(canHold ? holdSets.bind(i) : {})} style={canHold ? holdSets.style(i) : undefined} className={canHold ? 'hold' : undefined}>
           {isFirstWarmup && <div className="setph">{t('Warm-up')}</div>}
           {!warm && warmBefore && <div className="setsep" />}
           {/* A pyramid's Max set: the reps are what you managed, not a number to hit. */}
@@ -1206,6 +1215,26 @@ export function deleteActiveSet(idx, i, { editing = false } = {}) {
   }, true)
   const msg = warm ? t('Warm-up gone.') : stopped ? t('Set {0} gone. Its timer stopped too.', n) : t('Set {0} gone.', n)
   ui.toast(msg, { action: t('Undo'), onAction: () => undoDeleteSet(token) })
+  return true
+}
+/** Moves set `from` of active entry `idx` to `to`, keeping a running rest on the set it was for.
+ *  Not while a hold in that exercise is counting, whose timer is tied to its row. */
+export function moveActiveSet(idx, from, to) {
+  const A = useStore.getState().S.active
+  const e = A?.entries?.[idx]
+  if (!e || from === to || !e.sets?.[from] || !e.sets[to]) return false
+  if (e.sets.some(x => x && x.side)) return false
+  const ui = useUI.getState()
+  if (ui.work && ((holdAt && holdAt.idx === idx) || (ui.work.owner && ui.work.owner.idx === idx))) return false
+  const at = j => j === from ? to : from < to ? (j > from && j <= to ? j - 1 : j) : (j >= to && j < from ? j + 1 : j)
+  const rest = ui.timer
+  if (rest && rest.forIdx === idx && rest.forSet != null) setUI({ timer: { ...rest, forSet: at(rest.forSet) } })
+  useStore.getState().update(s => {
+    const en = s.active?.entries?.[idx]
+    if (!en) return
+    const [row] = en.sets.splice(from, 1)
+    en.sets.splice(to, 0, row)
+  }, true)
   return true
 }
 /** Puts a removed set back exactly as it was, at its old place in the same exercise. If the
@@ -1865,6 +1894,7 @@ function ActiveWorkout() {
       ? () => workoutCoachSheet(idx) : null,
     onRemoveSetAt: i => removeSetAt(idx, i),
     onCopySetAt: i => copyActiveSet(idx, i),
+    onMoveSetAt: (from, to) => moveActiveSet(idx, from, to),
     onStartTimed: (i, onFocusProgress) => startTimed(idx, i, onFocusProgress),
     onProgressionSettings: editing ? null : () => openProgressionSettings(idx),
     onRest: editing ? null : () => openExerciseRest(idx),

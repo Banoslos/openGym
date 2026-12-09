@@ -9,6 +9,7 @@ import { DEMO, DEMO_SEEDED } from '../lib/demo.js'
 import { rememberDefaultLang } from '../lib/default-lang.js'
 import { guestAllowed } from '../lib/guest.js'
 import { stateJson } from '../lib/state-json.js'
+import { migrateFork } from '../lib/fork-migrate.js'
 import { MOBILE, initReminderSync, nativeLoad, nativeSave, onAppActive, readJsonFile, syncReminder, writeAutoBackup, writeJsonFile } from '../lib/mobile.js'
 import { initHealthSync, syncHealth, readHealth } from '../lib/health-sync.js'
 import { refillIfComplete } from '../lib/rotation.js'
@@ -375,7 +376,7 @@ function loadState() {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const saved = JSON.parse(raw)
-      const s = sanitizeAccent(Object.assign(clone(DEF), saved))
+      const s = sanitizeAccent(Object.assign(clone(DEF), migrateFork(saved)))
       if (!saved.lang) s.lang = detectedLang()
       return s
     }
@@ -1522,7 +1523,7 @@ export const useStore = create((set, get) => {
     if (!who || of?.owner !== who || (owner && owner !== who) || of.ts !== (saved._ts || 0)) return
     try { if (!owner) localStorage.setItem('gym_owner', who) } catch { /* setUser writes it again */ }
     seenOwner = readOwner()
-    persist(sanitizeAccent(Object.assign(clone(DEF), saved)), false, false)
+    persist(sanitizeAccent(Object.assign(clone(DEF), migrateFork(saved))), false, false)
     dropSync()
     markOwed(true)
   }
@@ -1775,7 +1776,7 @@ export const useStore = create((set, get) => {
     // never takes the reset stamp back (keepReset).
     replaceState(S, push = false, { baseRev = null, baseWid } = {}) {
       if (push) { if (baseRev != null) replaceRev = { rev: baseRev, wid: baseWid }; else forceNext = true }
-      persist(keepReset(get().S, clone(S)), push)
+      persist(keepReset(get().S, migrateFork(clone(S))), push)
     },
 
     // Fires after the moments where losing local data would actually hurt — a workout just
@@ -2268,7 +2269,7 @@ export const useStore = create((set, get) => {
         const saved = await nativeLoad()
         const S = get().S
         if (saved && (!hasData(S) || (saved._ts || 0) >= (S._ts || 0))) {
-          persist(sanitizeAccent(Object.assign(clone(DEF), saved)), false, false)
+          persist(sanitizeAccent(Object.assign(clone(DEF), migrateFork(saved))), false, false)
         } else if (hasData(S)) {
           nativePersist(true)   // first run after an update from a file-less version: seed the mirror
         }

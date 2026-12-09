@@ -188,6 +188,14 @@ describe('linear progression', () => {
     expect(p.weight).toBe(62.5)
   })
 
+  it('holds the weight when every rep came but not every set at the working weight', () => {
+    const st = { unit: 'kg', workouts: [{ d: '2026-01-01', entries: [{ id: LIFT, target: { sets: 3, reps: 5, weight: 60 },
+      sets: [{ w: 60, r: 5, done: true }, { w: 60, r: 5, done: true }, { w: 57.5, r: 5, done: true }] }] }] }
+    const p = nextPrescription(st, cfg)
+    expect(p.kind).toBe('hold')
+    expect(p.weight).toBe(60)
+  })
+
   it('repeats the weight after a miss instead of advancing', () => {
     const p = nextPrescription(hist(LIFT, [[60, 5, 5, 3]]), cfg)
     expect(p.kind).toBe('hold')

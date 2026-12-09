@@ -368,9 +368,15 @@ export function readSession(entry, fallback) {
   const top = step > 0 && sets.length ? Number(sets[0].w) || 0 : 0
   const heavyEnough = (s, k) => !(top > 0) || k === 0 || (Number(s.w) || 0) >= backoffAt(top, k, step) - 0.05
   const reps = sets.map((s, k) => (s.done && heavyEnough(s, k) ? (s.r || 0) : 0))
+  // The lightest loaded work set, for "the same weight in every set" (see the linear rule).
+  // Only a plain straight-set plan has one weight for all its sets: back-off sets and pyramids
+  // plan theirs lighter on purpose.
+  const loads = sets.filter(s => s.done).map(s => Number(s.w) || 0).filter(x => x > 0)
+  const even = !!(entry && entry.target) && !(step > 0) && !isPyramid(target)
   return {
     mode, target, goal, reps,
     weight: loadOf(entry, sets),
+    ...(even && loads.length ? { lowW: Math.min(...loads) } : {}),
     count: reps.length,                                   // the dimension bodyweight work grows (#33)
     low: reps.length ? Math.min(...reps) : 0,
     amrap: reps.length ? reps[reps.length - 1] : 0,       // Greyskull's final set
@@ -914,6 +920,11 @@ export function nextPrescription(S, cfg, routine) {
   }
 
   // linear + greyskull
+  // Every rep, but not every set at the working weight (a lighter last set to get the reps): the
+  // weight goes up only once every set has held it, so this time it is that weight in every set.
+  if (last.ok && !assisted && last.lowW > 0 && last.lowW < w - 0.05) {
+    return { policy, kind: 'hold', weight: w, why: ['Every rep, but not every set at {0} {1}. {0} {1} in every set this time.', w, unit] }
+  }
   if (last.ok) {
     // Greyskull's final set is taken to failure: double the target reps there and you have
     // earned a double jump.
